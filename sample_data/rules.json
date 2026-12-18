@@ -1,0 +1,91 @@
+[
+  {
+    "rule_id": "R-001",
+    "title": "Knee imaging needs a supporting knee diagnosis",
+    "procedure_codes": [
+      "PROC-101"
+    ],
+    "kind": "diagnosis_required",
+    "params": {
+      "diagnosis_codes": [
+        "DX-K01",
+        "DX-K02"
+      ]
+    },
+    "text": "Advanced imaging of the knee is covered when the claim lists a knee injury or chronic knee pain diagnosis.",
+    "fix": "Add the supporting knee diagnosis from the visit record, or hold the claim if none was documented.",
+    "source": "synthetic://coverage/R-001"
+  },
+  {
+    "rule_id": "R-002",
+    "title": "Screening blood panel once per year",
+    "procedure_codes": [
+      "PROC-202"
+    ],
+    "kind": "frequency",
+    "params": {
+      "days": 365
+    },
+    "text": "The annual screening blood panel is covered once every 365 days per patient.",
+    "fix": "Check the earlier date of service; if this is a repeat, bill it as a diagnostic panel with a reason, or do not send.",
+    "source": "synthetic://coverage/R-002"
+  },
+  {
+    "rule_id": "R-003",
+    "title": "Sleep study needs prior authorization",
+    "procedure_codes": [
+      "PROC-303"
+    ],
+    "kind": "prior_auth",
+    "params": {},
+    "text": "An in-lab sleep study requires prior authorization before the service date.",
+    "fix": "Enter the prior authorization number from the payer approval letter.",
+    "source": "synthetic://coverage/R-003"
+  },
+  {
+    "rule_id": "R-004",
+    "title": "Separate-procedure modifier for same-day injection and visit",
+    "procedure_codes": [
+      "PROC-404"
+    ],
+    "kind": "modifier_pair",
+    "params": {
+      "with_code": "PROC-405",
+      "modifier": "MOD-X"
+    },
+    "text": "When a joint injection and an office visit are billed on the same day, the visit needs the separate-procedure modifier.",
+    "fix": "Add modifier MOD-X to the visit line if the visit was a separate, documented service.",
+    "source": "synthetic://coverage/R-004"
+  },
+  {
+    "rule_id": "R-005",
+    "title": "Colon screening covered from age 45",
+    "procedure_codes": [
+      "PROC-505"
+    ],
+    "kind": "min_age",
+    "params": {
+      "age": 45
+    },
+    "text": "Routine colon cancer screening is covered for patients aged 45 and over.",
+    "fix": "If the test was diagnostic rather than screening, bill the diagnostic code with the symptom diagnosis.",
+    "source": "synthetic://coverage/R-005"
+  },
+  {
+    "rule_id": "R-006",
+    "title": "Joint injection needs a joint diagnosis",
+    "procedure_codes": [
+      "PROC-405"
+    ],
+    "kind": "diagnosis_required",
+    "params": {
+      "diagnosis_codes": [
+        "DX-M17",
+        "DX-M19"
+      ]
+    },
+    "text": "A joint injection is covered when the claim lists a joint arthritis diagnosis.",
+    "fix": "Add the joint arthritis diagnosis from the visit record, or hold the claim if none was documented.",
+    "source": "synthetic://coverage/R-006"
+  }
+]

@@ -1,0 +1,30 @@
+# Claim Denial Checker
+
+Four agents check a medical claim before a clinic sends it. A billing worker decides.
+
+1. **Claim Reader**: loads the claim.
+2. **Rule Finder**: finds the coverage rules for each line. No rule found means it says so; it never guesses.
+3. **Insurer Critic**: acts like the insurer and tries to reject the claim.
+4. **Fix Writer**: suggests a fix that cites the same rule as the warning.
+
+Verdicts: `ready_to_send`, `fix_before_sending`, `needs_billing_worker`.
+
+## LLM
+
+`llm.py` reads `LLM_PROVIDER`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` from `.env` and adds a short AI note to the final case. If the key is missing or the call fails, the app still works without the note.
+
+## Run
+
+```bash
+pip install -r requirements.txt
+python claim_checker.py CLM-002 CLM-008
+streamlit run streamlit_dashboard.py
+```
+
+Files: `agents.py` (agents), `claim_checker.py` (graph), `streamlit_dashboard.py` (UI), `sample_data/` (synthetic data).
+
+## Deploy on Render
+
+1. Push this folder to its own GitHub repo.
+2. In Render: New > Blueprint, pick the repo. It reads `render.yaml`.
+3. Render asks for `ANTHROPIC_API_KEY` (marked secret in `render.yaml`). Paste it there. `.env` is git-ignored and is not uploaded.
