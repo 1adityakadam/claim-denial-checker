@@ -61,8 +61,8 @@ class ClaimReaderAgent:
 
     def __call__(self, state: AgentState) -> AgentState:
         state["status"]["ClaimReader"] = "Running"
-        claim = CLAIMS.get(state["claim_id"])
-        if claim is None or not claim["lines"]:
+        claim = state.get("claim") or CLAIMS.get(state["claim_id"])   # a claim supplied by the user wins over the samples
+        if claim is None or not claim.get("lines"):
             state["claim"] = None
             state["logs"].append("ClaimReader: claim not found or has no lines")
             state["status"]["ClaimReader"] = "Failed"

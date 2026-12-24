@@ -17,12 +17,28 @@ graph.add_edge("writer", END)
 checker_graph = graph.compile()
 
 
-def review_claim(claim_id):
-    state = {"claim_id": claim_id, "claim": None, "found_rules": {}, "no_rule_found": [], "warnings": [],
+ORDER = [("reader", "ClaimReader"), ("finder", "RuleFinder"), ("critic", "InsurerCritic"), ("writer", "FixWriter")]
+
+
+def new_state(claim_id, claim=None):
+    state = {"claim_id": claim_id, "claim": claim, "found_rules": {}, "no_rule_found": [], "warnings": [],
              "fixes": [], "report": {}, "logs": [],
              "status": {"ClaimReader": "Pending", "RuleFinder": "Pending",
                         "InsurerCritic": "Pending", "FixWriter": "Pending"}}
-    return checker_graph.invoke(state)
+    return state
+
+
+def review_claim(claim_id, claim=None):
+    """Review a sample claim by id, or any claim dict passed in `claim`."""
+    return checker_graph.invoke(new_state(claim_id, claim))
+
+
+def stream_review(claim_id, claim=None):
+    """Yields (node, agent_name, state) after each agent finishes, so a UI can show live progress."""
+    state = new_state(claim_id, claim)
+    for update in checker_graph.stream(state, stream_mode="updates"):
+        node = next(iter(update))
+        yield node, dict(ORDER)[node], update[node]
 
 
 if __name__ == "__main__":
