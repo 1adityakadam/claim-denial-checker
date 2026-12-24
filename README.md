@@ -13,6 +13,18 @@ Verdicts: `ready_to_send`, `fix_before_sending`, `needs_billing_worker`.
 
 `llm.py` reads `LLM_PROVIDER`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` from `.env` and adds a short AI note to the final case. If the key is missing or the call fails, the app still works without the note.
 
+## Uploading claim PDFs and saving to Supabase
+
+The **Upload claim PDF** tab reads a CMS-1500 PDF. PDFs from `make_claim_pdfs.py` carry their claim data inside and are read exactly; any other text-based PDF is read by Claude, and the result is validated by code. Scans (images) are not supported.
+
+To save uploads and see past reviews:
+
+1. Create a free project at supabase.com.
+2. SQL Editor: paste and run `supabase_setup.sql` (makes a private bucket and a `claim_reviews` table).
+3. Project Settings > API: copy the Project URL and the `service_role` key into `.env` (or into Render's environment variables) as `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`.
+
+Without these, the app works the same but saves nothing. The service key stays on the server and the bucket is private; PDFs open through 10-minute links. Use made-up data only.
+
 ## Run
 
 ```bash
