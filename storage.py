@@ -56,3 +56,15 @@ def pdf_link(path, seconds=600):
         return _db().storage.from_(BUCKET).create_signed_url(path, seconds)["signedURL"]
     except Exception:
         return None
+
+
+def pdf_links(paths, seconds=600):
+    """Short-lived links for many stored PDFs in one request. Returns {path: url}."""
+    paths = [p for p in paths if p]
+    if not paths:
+        return {}
+    try:
+        res = _db().storage.from_(BUCKET).create_signed_urls(paths, seconds)
+        return {r["path"]: r["signedURL"] for r in res if r.get("signedURL") and r.get("path")}
+    except Exception:
+        return {}

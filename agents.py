@@ -68,7 +68,8 @@ class ClaimReaderAgent:
             state["status"]["ClaimReader"] = "Failed"
             return state
         state["claim"] = claim
-        state["logs"].append(f"ClaimReader: {len(claim['lines'])} lines")
+        n = len(claim["lines"])
+        state["logs"].append(f"ClaimReader: {n} line{'s' if n != 1 else ''} parsed")
         state["status"]["ClaimReader"] = "Done"
         return state
 
@@ -86,8 +87,9 @@ class RuleFinderAgent:
                 state["found_rules"][line["line_no"]] = hits
             else:
                 state["no_rule_found"].append(line["line_no"])
-        state["logs"].append(f"RuleFinder: {sum(len(v) for v in state['found_rules'].values())} rules, "
-                             f"{len(state['no_rule_found'])} lines without a rule")
+        n_rules, n_gap = sum(len(v) for v in state["found_rules"].values()), len(state["no_rule_found"])
+        state["logs"].append(f"RuleFinder: {n_rules} rule{'s' if n_rules != 1 else ''} matched"
+                             + (f", {n_gap} line{'s' if n_gap != 1 else ''} without a rule" if n_gap else ""))
         state["status"]["RuleFinder"] = "Done"
         return state
 
@@ -106,7 +108,7 @@ class InsurerCriticAgent:
                     warnings.append({"id": f"W{len(warnings) + 1}", "line_no": line["line_no"],
                                      "reason": msg, "rule_id": rule["rule_id"], "title": rule["title"]})
         state["warnings"] = warnings
-        state["logs"].append(f"InsurerCritic: {len(warnings)} warnings")
+        state["logs"].append(f"InsurerCritic: {len(warnings)} warning{'s' if len(warnings) != 1 else ''}")
         state["status"]["InsurerCritic"] = "Done"
         return state
 
