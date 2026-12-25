@@ -156,12 +156,17 @@ def gate():
 
 @st.cache_resource(show_spinner=False)
 def warm_up():
-    """After the first screen is drawn, load the heavy libraries in the background so the first review starts fast."""
+    """Load the heavy libraries in the background, but only once the user shows intent to review (picked a sample,
+    pasted JSON or uploaded a file). Doing it at page load would compete with the first clicks on a slow server."""
     import importlib
     import threading
 
     def go():
-        names = ["claim_checker", "pymupdf", "anthropic"] + (["supabase"] if storage.enabled() else [])
+        names = ["claim_checker", "pymupdf"]
+        if os.getenv("LLM_PROVIDER", "none").strip().lower() == "anthropic" and os.getenv("ANTHROPIC_API_KEY"):
+            names.append("anthropic")
+        if storage.enabled():
+            names.append("supabase")
         for n in names:
             try:
                 importlib.import_module(n)
@@ -258,7 +263,37 @@ def review_cards(items, prefix):
 
 
 # ------------------------------------------------------------------ sidebar and navigation
+KEEP_KEYS = ("mode", "sample_pick", "paste_text")
+
+
+def keep_inputs():
+    """Streamlit forgets a widget's value when the widget is not drawn in a run (page change, other intake mode).
+    Re-assigning the values at the top of each run keeps them, so nothing the user entered is thrown away."""
+    for k in KEEP_KEYS:
+        if k in st.session_state:
+            st.session_state[k] = st.session_state[k]
+
+
+def _sync_pdfs():
+    """Runs when the user adds or removes uploaded PDFs: remember them so they survive a page or mode change."""
+    st.session_state["kept_pdfs"] = {f.name: f.getvalue() for f in (st.session_state.get("pdfs") or [])}
+
+
+def _sync_json():
+    f = st.session_state.get("jsonfile")
+    st.session_state["kept_json"] = f.getvalue().decode("utf-8", "replace") if f else ""
+
+
+def _clear_pdfs():
+    st.session_state["kept_pdfs"] = {}
+
+
+def _clear_json():
+    st.session_state["kept_json"] = ""
+
+
 def page_checker():
+    keep_inputs()
     st.session_state.setdefault("mode", MODES[0])
     results = st.session_state.get("results")
     current = results[0]["claim_id"] if results and results[0].get("claim_id") else "New review"
@@ -278,12 +313,16 @@ def page_checker():
     with st.expander(f"New review: {mode}", expanded=st.session_state.get("open_input", not results)):
         if mode == MODES[0]:
             st.write("Upload one or more CMS-1500 claims as text-based PDFs. Each claim is read from its form and checked.")
-            files = st.file_uploader("Claim PDFs", type=["pdf"], accept_multiple_files=True, key="pdfs", label_visibility="collapsed")
+            files = st.file_uploader("Claim PDFs", type=["pdf"], accept_multiple_files=True, key="pdfs", label_visibility="collapsed", on_change=_sync_pdfs)
+            files = list(st.session_state.get("kept_pdfs", {}).items())   # (name, bytes), kept across pages and modes
+            if files and not st.session_state.get("pdfs"):
+                st.markdown(f'<div class="muted">Kept from earlier: {esc(", ".join(n for n, _ in files))}</div>', unsafe_allow_html=True)
+                st.button("Clear kept files", key="clear_pdfs", on_click=_clear_pdfs)
             st.caption(f"Up to {MAX_FILES} files at a time. Use made-up data only; this is a demo and is not set up for real patient information.")
             if len(files) > MAX_FILES:
                 st.warning(f"Only the first {MAX_FILES} files will be checked.")
         elif mode == MODES[1]:
-            sample_id = st.selectbox("Claim", list(CLAIMS.keys()))
+            sample_id = st.selectbox("Claim", key="sample_pick", options=list(CLAIMS.keys()))
             c, thumb = CLAIMS[sample_id], sample_thumb(sample_id)
             left, right = st.columns([4, 1.3])
             with left:
@@ -301,25 +340,30 @@ def page_checker():
                     st.info("No PDF is available for this sample claim.")
         else:
             st.write("Upload a claim as a JSON file, or paste it below. Same format as the example.")
-            up = st.file_uploader("Claim file (.json)", type=["json"])
-            pasted = st.text_area("Or paste claim JSON", value="", height=200, placeholder=EXAMPLE)
+            up = st.file_uploader("Claim file (.json)", type=["json"], key="jsonfile", on_change=_sync_json)
+            if st.session_state.get("kept_json") and not up:
+                st.markdown('<div class="muted">A JSON file from earlier is kept and will be used.</div>', unsafe_allow_html=True)
+                st.button("Clear kept file", key="clear_json", on_click=_clear_json)
+            pasted = st.text_area("Or paste claim JSON", value="", height=200, placeholder=EXAMPLE, key="paste_text")
             with st.expander("Show example format"):
                 st.code(EXAMPLE, language="json")
         run = st.button("Run review", type="primary", width="stretch", disabled=(mode == MODES[0] and not files))
 
+    if (mode == MODES[0] and files) or mode != MODES[0]:
+        warm_up()   # intent shown: preload the review engine while the user finishes
+
     def build_jobs():
         jobs = []
         if mode == MODES[0]:
-            for f in files[:MAX_FILES]:
-                data = f.getvalue()
+            for fname, data in files[:MAX_FILES]:
                 claim, method, err = extract_claim(data)
-                jobs.append({"name": f.name, "claim": claim, "claim_id": claim["claim_id"] if claim else None,
+                jobs.append({"name": fname, "claim": claim, "claim_id": claim["claim_id"] if claim else None,
                              "source": ("pdf-" + method) if method else None, "method": method, "pdf": data, "error": err})
         elif mode == MODES[1]:
             jobs.append({"name": sample_id, "claim": None, "claim_id": sample_id, "source": "sample", "method": None,
                          "pdf": None, "error": None})
         else:
-            text = up.getvalue().decode("utf-8", "replace") if up else pasted.strip()
+            text = st.session_state.get("kept_json") or pasted.strip()
             claim, err = None, None
             if not text:
                 err = "Upload a JSON file or paste a claim first."
@@ -526,5 +570,5 @@ with st.sidebar:
         st.page_link(p)
     st.markdown(f'<div class="side-note">{svg(SHIELD_PLAIN, "#94a3b8", 18)}<span>Demo. Use made-up data only.</span></div>',
                 unsafe_allow_html=True)
+keep_inputs()   # runs on every page, so the intake choices survive a page change
 nav.run()
-warm_up()   # after the first screen is drawn
