@@ -5,7 +5,6 @@
    the model's answer is parsed and validated by code, and it never decides the verdict.
 """
 import json
-import pymupdf
 from llm import extract_json
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -41,6 +40,7 @@ def validate(c):
 
 def extract_claim(data: bytes):
     """Returns (claim, method, error). method is 'embedded' or 'ai'."""
+    import pymupdf   # imported here so the app starts faster
     if len(data) > MAX_BYTES:
         return None, None, "That file is over 10 MB."
     try:

@@ -68,3 +68,11 @@ def pdf_links(paths, seconds=600):
         return {r["path"]: r["signedURL"] for r in res if r.get("signedURL") and r.get("path")}
     except Exception:
         return {}
+
+
+def download(path):
+    """Bytes of one stored PDF, or None."""
+    try:
+        return _db().storage.from_(BUCKET).download(path)
+    except Exception:
+        return None

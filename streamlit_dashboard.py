@@ -4,7 +4,6 @@ import os
 import time
 from datetime import datetime
 
-import pymupdf
 import streamlit as st
 
 import storage
@@ -17,6 +16,8 @@ st.set_page_config(page_title="Claim Denial Checker", page_icon=":material/healt
 esc = html.escape
 MAX_FILES = 10
 PDF_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "claim_pdfs")
+THUMB_DPI = 18      # tiny and blurry on purpose: the preview must not show claim details
+VIEW_DPI = 80
 MODES = ["Upload Claim PDF", "Sample Claim", "Paste JSON"]
 EXAMPLE = json.dumps(CLAIMS[next(iter(CLAIMS))], indent=2)
 VERDICT = {   # label, css class
@@ -129,14 +130,45 @@ def pretty_when(iso):
         return iso[:16]
 
 
-@st.cache_data(show_spinner=False)
-def preview_png(pdf_bytes):
-    return pymupdf.open(stream=pdf_bytes, filetype="pdf")[0].get_pixmap(dpi=100).tobytes("png")
-
-
 def sample_pdf(cid):
     path = os.path.join(PDF_DIR, cid + ".pdf")
     return open(path, "rb").read() if os.path.exists(path) else None
+
+
+def first_page_png(pdf_bytes, dpi):
+    import pymupdf   # imported here so the app starts faster
+    return pymupdf.open(stream=pdf_bytes, filetype="pdf")[0].get_pixmap(dpi=dpi).tobytes("png")
+
+
+@st.cache_resource(show_spinner=False)
+def thumbs():
+    """Tiny blurry first-page thumbnails of every sample PDF. Built once per server start, shared by all visitors."""
+    out = {}
+    for cid in CLAIMS:
+        data = sample_pdf(cid)
+        if data:
+            out[cid] = first_page_png(data, THUMB_DPI)
+    return out
+
+
+thumbs()   # warm the cache at start so the first click is instant
+
+
+@st.cache_data(show_spinner=False, max_entries=24)
+def page_png(pdf_bytes, dpi):
+    return first_page_png(pdf_bytes, dpi)
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def load_saved(limit):
+    """Saved reviews from Supabase. Only called when the user asks, then cached for two minutes."""
+    return storage.recent_reviews(limit)
+
+
+@st.cache_data(ttl=300, show_spinner=False, max_entries=10)
+def fetch_pdf(path):
+    """One stored PDF, fetched only when the user clicks View PDF on it."""
+    return storage.download(path)
 
 
 def steps_html(status, detail=None):
@@ -179,27 +211,33 @@ def remember(r, saved):
     """Keep a per-session history so the Past Reviews panel works without Supabase."""
     rep = r["state"]["report"]
     st.session_state.setdefault("history", []).insert(0, {
-        "claim_id": rep["claim_id"], "verdict": rep["verdict"], "source": r["source"], "when": r["when"], "url": None})
+        "claim_id": rep["claim_id"], "verdict": rep["verdict"], "source": r["source"], "when": r["when"], "path": None})
 
 
-def history_items(limit=6):
-    """(items, where). Supabase rows when configured, else this session's reviews."""
-    if storage.enabled():
-        rows = storage.recent_reviews(limit)
-        links = storage.pdf_links([x.get("file_path") for x in rows])
-        return [{"claim_id": x["claim_id"], "verdict": x["verdict"], "source": x["source"],
-                 "when": pretty_when(x["created_at"]), "url": links.get(x.get("file_path"))} for x in rows], "saved"
-    return st.session_state.get("history", [])[:limit], "session"
+def saved_items(rows):
+    return [{"claim_id": x["claim_id"], "verdict": x["verdict"], "source": x["source"],
+             "when": pretty_when(x["created_at"]), "path": x.get("file_path")} for x in rows]
 
 
-def review_cards(items):
-    for it in items:
-        with st.container():
-            st.markdown(f'<div class="rev"><div class="r1"><span>{esc(it["claim_id"])}</span>{pill(it["verdict"])}</div>'
-                        f'<div class="r2">{esc(SOURCE.get(it["source"], it["source"]))} · {esc(it["when"])}</div></div>',
-                        unsafe_allow_html=True)
-            if it.get("url"):
-                st.link_button("Open PDF", it["url"], width="stretch", icon=":material/open_in_new:")
+@st.dialog("Stored claim PDF", width="large")
+def view_pdf(path, claim_id):
+    with st.spinner("Loading this PDF"):
+        data = fetch_pdf(path)
+    if not data:
+        st.error("Could not load this PDF.")
+        return
+    st.image(page_png(data, VIEW_DPI), caption=f"{claim_id}, page 1", width="stretch")
+    st.download_button("Download PDF", data, file_name=f"{claim_id}.pdf", mime="application/pdf",
+                       width="stretch", icon=":material/download:")
+
+
+def review_cards(items, prefix):
+    for i, it in enumerate(items):
+        st.markdown(f'<div class="rev"><div class="r1"><span>{esc(it["claim_id"])}</span>{pill(it["verdict"])}</div>'
+                    f'<div class="r2">{esc(SOURCE.get(it["source"], it["source"]))} · {esc(it["when"])}</div></div>',
+                    unsafe_allow_html=True)
+        if it.get("path") and st.button("View PDF", key=f"{prefix}_{i}", width="stretch", icon=":material/visibility:"):
+            view_pdf(it["path"], it["claim_id"])
 
 
 # ------------------------------------------------------------------ sidebar and navigation
@@ -229,19 +267,19 @@ def page_checker():
                 st.warning(f"Only the first {MAX_FILES} files will be checked.")
         elif mode == MODES[1]:
             sample_id = st.selectbox("Claim", list(CLAIMS.keys()))
-            c, data = CLAIMS[sample_id], sample_pdf(sample_id)
-            left, right = st.columns([2, 3])
+            c, thumb = CLAIMS[sample_id], thumbs().get(sample_id)
+            left, right = st.columns([4, 1.3])
             with left:
                 st.markdown(f"**{sample_id}**")
                 st.write(f"Patient {c['patient_ref']}, age {c['patient_age']}")
                 st.write(f"Date of service {c['date_of_service']}")
                 st.write("Procedures: " + ", ".join(l["procedure_code"] for l in c["lines"]))
-                if data:
-                    st.download_button("Download PDF", data, file_name=f"{sample_id}.pdf", mime="application/pdf",
-                                       width="stretch", icon=":material/download:")
+                if thumb:
+                    st.download_button("Download PDF", data=lambda: sample_pdf(sample_id), file_name=f"{sample_id}.pdf",
+                                       mime="application/pdf", icon=":material/download:")
             with right:
-                if data:
-                    st.image(preview_png(data), caption=f"{sample_id}.pdf, page 1", width="stretch")
+                if thumb:
+                    st.image(thumb, width=130, caption="Preview (blurred on purpose)")
                 else:
                     st.info("No PDF is available for this sample claim.")
         else:
@@ -307,7 +345,7 @@ def page_checker():
                 jobs = build_jobs()
             good = [j for j in jobs if not j["error"]]
             out, done = [], 0
-            pause = 0.5 if len(good) <= 1 else 0.2
+            pause = 0.3 if len(good) <= 1 else 0.1
             with st.status(f"Reviewing {len(good)} claim(s)" if good else "Nothing to review", expanded=True) as box:
                 overall = st.progress(0.0, text="Starting")
                 for j in jobs:
@@ -328,6 +366,8 @@ def page_checker():
                     overall.progress(done / len(good), text=f"{done} of {len(good)} claims reviewed")
                 box.update(label=f"Review complete: {done} of {len(jobs)} claim(s)", state="complete", expanded=False)
             st.session_state["results"] = out
+            load_saved.clear()
+            st.session_state.pop("saved_rows", None)
             st.rerun()   # redraw so the top bar and Past Reviews panel show the new review
 
         if not results:
@@ -354,16 +394,26 @@ def page_checker():
                     show_result(r, i)
 
     with side:
-        items, where = history_items()
         with st.container(border=True):
-            st.markdown('<h3 style="margin:0;padding:0">Past Reviews</h3>'
-                        f'<div class="muted">{len(items)} {"saved" if where == "saved" else "this session"}</div>', unsafe_allow_html=True)
+            st.markdown('<h3 style="margin:0;padding:0">Past Reviews</h3>', unsafe_allow_html=True)
+            saved_rows = st.session_state.get("saved_rows")
+            if storage.enabled():
+                label = "Refresh saved reviews" if saved_rows is not None else "Load saved reviews"
+                if st.button(label, key="load_saved", width="stretch", icon=":material/history:"):
+                    load_saved.clear()
+                    with st.spinner("Loading"):
+                        st.session_state["saved_rows"] = saved_rows = load_saved(6)
+            if saved_rows is not None:
+                items, kind = saved_items(saved_rows), "saved"
+            else:
+                items, kind = st.session_state.get("history", [])[:6], "this session"
+            st.markdown(f'<div class="muted">{len(items)} {kind}</div>', unsafe_allow_html=True)
             if items:
-                review_cards(items)
+                review_cards(items, "side")
             else:
                 st.markdown('<div class="muted" style="padding-top:10px">Nothing yet. Reviews appear here after you run one.</div>',
                             unsafe_allow_html=True)
-            if where == "session":
+            if not storage.enabled():
                 st.caption("Saving across visits needs Supabase (see README).")
 
 
@@ -436,19 +486,22 @@ def show_result(r, idx):
 
 def page_history():
     st.markdown('<div class="crumb">Past Reviews</div>', unsafe_allow_html=True)
-    items, where = history_items(50)
-    if where == "session":
+    if storage.enabled():
+        with st.spinner("Loading saved reviews"):
+            items = saved_items(load_saved(50))
+    else:
+        items = st.session_state.get("history", [])
         st.info("Reviews are only kept for this visit. Connect Supabase to keep them (see README).")
     if not items:
         st.write("Nothing here yet.")
-    for it in items:
+    for i, it in enumerate(items):
         with st.container(border=True):
-            a, b, c, d = st.columns([2, 2, 3, 1.3])
-            a.markdown(f"**{it['claim_id']}**")
+            a, b, c, d = st.columns([2, 2, 3, 1.4])
+            a.markdown(f"**{esc(it['claim_id'])}**")
             b.markdown(pill(it["verdict"]), unsafe_allow_html=True)
             c.caption(f"{SOURCE.get(it['source'], it['source'])} · {it['when']}")
-            if it.get("url"):
-                d.link_button("Open PDF", it["url"], width="stretch", icon=":material/open_in_new:")
+            if it.get("path") and d.button("View PDF", key=f"hist_{i}", width="stretch", icon=":material/visibility:"):
+                view_pdf(it["path"], it["claim_id"])
 
 
 def page_rules():
