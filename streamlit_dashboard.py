@@ -410,7 +410,7 @@ def page_checker():
             for j in jobs:
                 if j["error"]:
                     st.markdown(f"**{j['name']}**")
-                    st.error(j["error"])
+                    (st.warning if hasattr(j["error"], "text") else st.error)(j["error"])
                     out.append({**j, "state": None, "saved": None, "when": now_label()})
                     continue
                 if len(jobs) > 1:
@@ -438,7 +438,7 @@ def page_checker():
         show_result(results[0], 0)
     else:
         rows = ""
-        unreadable = '<span class="pill gray">Could not read</span>'
+        unreadable = '<span class="pill gray">Not reviewed</span>'
         for r in results:
             rep = r["state"]["report"] if r["state"] else None
             rows += (f'<tr><td>{esc(r["name"])}</td><td>{esc(r["claim_id"] or "-")}</td>'
@@ -455,7 +455,12 @@ def page_checker():
 
 def show_result(r, idx):
     if r["error"]:
-        st.error(f"{r['name']}: {r['error']}")
+        if hasattr(r["error"], "text"):
+            st.warning(f"{r['name']}: {r['error']}")
+            with st.expander("Text read from this document"):
+                st.code(r["error"].text, language=None, wrap_lines=True)
+        else:
+            st.error(f"{r['name']}: {r['error']}")
         return
     state = r["state"]
     rep = state["report"]

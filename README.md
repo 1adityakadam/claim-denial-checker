@@ -15,7 +15,7 @@ Verdicts: `ready_to_send`, `fix_before_sending`, `needs_billing_worker`.
 
 ## Uploading claim PDFs and saving to Supabase
 
-The **Upload claim PDF** tab reads a CMS-1500 PDF. PDFs from `make_claim_pdfs.py` carry their claim data inside and are read exactly; any other PDF is read by Claude and the result is validated by code. Scanned PDFs work too: each page without a text layer is first read with OCR (Claude vision, using the same API key; the model is `claude-sonnet-5-6` unless `OCR_MODEL` says otherwise, because smaller models misread low resolution forms). If a required field is not on the document, the app lists what is missing and does not guess.
+The **Upload claim PDF** tab reads a CMS-1500 PDF. PDFs from `make_claim_pdfs.py` carry their claim data inside and are read exactly; any other PDF is read by Claude and the result is validated by code. Scanned PDFs work too: each page without a text layer is first read with OCR (Claude vision, using the same API key; the model is `claude-sonnet-5-6` unless `OCR_MODEL` says otherwise, because smaller models misread low resolution forms). If a required field is not on the document, the app lists what is missing, shows the text it read, and does not guess.
 
 To save uploads and see past reviews:
 
