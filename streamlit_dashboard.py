@@ -312,7 +312,7 @@ def page_checker():
     files, up, pasted, sample_id = [], None, "", None
     with st.expander(f"New review: {mode}", expanded=st.session_state.get("open_input", not results)):
         if mode == MODES[0]:
-            st.write("Upload one or more CMS-1500 claims as text-based PDFs. Each claim is read from its form and checked.")
+            st.write("Upload one or more CMS-1500 claims as text or scanned PDFs. Each claim is read from its form and checked.")
             files = st.file_uploader("Claim PDFs", type=["pdf"], accept_multiple_files=True, key="pdfs", label_visibility="collapsed", on_change=_sync_pdfs)
             files = list(st.session_state.get("kept_pdfs", {}).items())   # (name, bytes), kept across pages and modes
             if files and not st.session_state.get("pdfs"):
