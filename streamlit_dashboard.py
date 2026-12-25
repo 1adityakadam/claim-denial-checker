@@ -335,86 +335,60 @@ def page_checker():
                 time.sleep(pause)
         return final
 
-    # ---- main area: results on the left, past reviews on the right
-    main, side = st.columns([3, 1.15], gap="medium")
+    # ---- results (Past Reviews lives on its own page)
+    if run:
+        st.session_state["open_input"] = False
+        with st.spinner("Reading the claims"):
+            jobs = build_jobs()
+        good = [j for j in jobs if not j["error"]]
+        out, done = [], 0
+        pause = 0.3 if len(good) <= 1 else 0.1
+        with st.status(f"Reviewing {len(good)} claim(s)" if good else "Nothing to review", expanded=True) as box:
+            overall = st.progress(0.0, text="Starting")
+            for j in jobs:
+                if j["error"]:
+                    st.markdown(f"**{j['name']}**")
+                    st.error(j["error"])
+                    out.append({**j, "state": None, "saved": None, "when": now_label()})
+                    continue
+                if len(jobs) > 1:
+                    st.markdown(f"**{j['name']}** ({j['claim_id']})")
+                final = run_one(j, pause)
+                saved = storage.save_review(j["pdf"], j["name"], j["claim"] or CLAIMS[j["claim_id"]],
+                                            final["report"], j["source"]) if storage.enabled() else None
+                item = {**j, "state": final, "saved": saved, "when": now_label()}
+                out.append(item)
+                remember(item, saved)
+                done += 1
+                overall.progress(done / len(good), text=f"{done} of {len(good)} claims reviewed")
+            box.update(label=f"Review complete: {done} of {len(jobs)} claim(s)", state="complete", expanded=False)
+        st.session_state["results"] = out
+        load_saved.clear()
+        st.session_state.pop("saved_rows", None)
+        st.rerun()   # redraw so the top bar and Past Reviews panel show the new review
 
-    with main:
-        if run:
-            st.session_state["open_input"] = False
-            with st.spinner("Reading the claims"):
-                jobs = build_jobs()
-            good = [j for j in jobs if not j["error"]]
-            out, done = [], 0
-            pause = 0.3 if len(good) <= 1 else 0.1
-            with st.status(f"Reviewing {len(good)} claim(s)" if good else "Nothing to review", expanded=True) as box:
-                overall = st.progress(0.0, text="Starting")
-                for j in jobs:
-                    if j["error"]:
-                        st.markdown(f"**{j['name']}**")
-                        st.error(j["error"])
-                        out.append({**j, "state": None, "saved": None, "when": now_label()})
-                        continue
-                    if len(jobs) > 1:
-                        st.markdown(f"**{j['name']}** ({j['claim_id']})")
-                    final = run_one(j, pause)
-                    saved = storage.save_review(j["pdf"], j["name"], j["claim"] or CLAIMS[j["claim_id"]],
-                                                final["report"], j["source"]) if storage.enabled() else None
-                    item = {**j, "state": final, "saved": saved, "when": now_label()}
-                    out.append(item)
-                    remember(item, saved)
-                    done += 1
-                    overall.progress(done / len(good), text=f"{done} of {len(good)} claims reviewed")
-                box.update(label=f"Review complete: {done} of {len(jobs)} claim(s)", state="complete", expanded=False)
-            st.session_state["results"] = out
-            load_saved.clear()
-            st.session_state.pop("saved_rows", None)
-            st.rerun()   # redraw so the top bar and Past Reviews panel show the new review
-
-        if not results:
-            st.markdown(f'<div class="card"><div class="head">{svg(SHIELD, "#1e3a6e", 28)}<div class="title">Ready when you are</div></div>'
-                        '<div class="muted" style="margin-top:6px">Choose Upload Claim PDF, Sample Claim or Paste JSON above, then run a review. '
-                        "Four agents check the claim the way an insurer would and tell you what to fix before sending.</div></div>",
-                        unsafe_allow_html=True)
-        elif len(results) == 1:
-            show_result(results[0], 0)
-        else:
-            rows = ""
-            unreadable = '<span class="pill gray">Could not read</span>'
-            for r in results:
-                rep = r["state"]["report"] if r["state"] else None
-                rows += (f'<tr><td>{esc(r["name"])}</td><td>{esc(r["claim_id"] or "-")}</td>'
-                         f'<td>{pill(rep["verdict"]) if rep else unreadable}</td>'
-                         f'<td>{len(rep["warnings"]) if rep else "-"}</td></tr>')
-            st.markdown('<div class="card"><h3>Summary</h3><div class="muted" style="margin-bottom:8px">'
-                        f'{len(results)} files checked</div><table style="width:100%;border-collapse:collapse">'
-                        '<thead><tr style="text-align:left;color:#6b7280;font-size:.85rem"><th>File</th><th>Claim</th>'
-                        f'<th>Verdict</th><th>Warnings</th></tr></thead><tbody>{rows}</tbody></table></div>', unsafe_allow_html=True)
-            for i, (tab, r) in enumerate(zip(st.tabs([r["name"] for r in results]), results)):
-                with tab:
-                    show_result(r, i)
-
-    with side:
-        with st.container(border=True):
-            st.markdown('<h3 style="margin:0;padding:0">Past Reviews</h3>', unsafe_allow_html=True)
-            saved_rows = st.session_state.get("saved_rows")
-            if storage.enabled():
-                label = "Refresh saved reviews" if saved_rows is not None else "Load saved reviews"
-                if st.button(label, key="load_saved", width="stretch", icon=":material/history:"):
-                    load_saved.clear()
-                    with st.spinner("Loading"):
-                        st.session_state["saved_rows"] = saved_rows = load_saved(6)
-            if saved_rows is not None:
-                items, kind = saved_items(saved_rows), "saved"
-            else:
-                items, kind = st.session_state.get("history", [])[:6], "this session"
-            st.markdown(f'<div class="muted">{len(items)} {kind}</div>', unsafe_allow_html=True)
-            if items:
-                review_cards(items, "side")
-            else:
-                st.markdown('<div class="muted" style="padding-top:10px">Nothing yet. Reviews appear here after you run one.</div>',
-                            unsafe_allow_html=True)
-            if not storage.enabled():
-                st.caption("Saving across visits needs Supabase (see README).")
+    if not results:
+        st.markdown(f'<div class="card"><div class="head">{svg(SHIELD, "#1e3a6e", 28)}<div class="title">Ready when you are</div></div>'
+                    '<div class="muted" style="margin-top:6px">Choose Upload Claim PDF, Sample Claim or Paste JSON above, then run a review. '
+                    "Four agents check the claim the way an insurer would and tell you what to fix before sending.</div></div>",
+                    unsafe_allow_html=True)
+    elif len(results) == 1:
+        show_result(results[0], 0)
+    else:
+        rows = ""
+        unreadable = '<span class="pill gray">Could not read</span>'
+        for r in results:
+            rep = r["state"]["report"] if r["state"] else None
+            rows += (f'<tr><td>{esc(r["name"])}</td><td>{esc(r["claim_id"] or "-")}</td>'
+                     f'<td>{pill(rep["verdict"]) if rep else unreadable}</td>'
+                     f'<td>{len(rep["warnings"]) if rep else "-"}</td></tr>')
+        st.markdown('<div class="card"><h3>Summary</h3><div class="muted" style="margin-bottom:8px">'
+                    f'{len(results)} files checked</div><table style="width:100%;border-collapse:collapse">'
+                    '<thead><tr style="text-align:left;color:#6b7280;font-size:.85rem"><th>File</th><th>Claim</th>'
+                    f'<th>Verdict</th><th>Warnings</th></tr></thead><tbody>{rows}</tbody></table></div>', unsafe_allow_html=True)
+        for i, (tab, r) in enumerate(zip(st.tabs([r["name"] for r in results]), results)):
+            with tab:
+                show_result(r, i)
 
 
 def show_result(r, idx):
@@ -486,14 +460,22 @@ def show_result(r, idx):
 
 def page_history():
     st.markdown('<div class="crumb">Past Reviews</div>', unsafe_allow_html=True)
+    saved_rows = st.session_state.get("saved_rows")
     if storage.enabled():
-        with st.spinner("Loading saved reviews"):
-            items = saved_items(load_saved(50))
+        label = "Refresh saved reviews" if saved_rows is not None else "Load saved reviews"
+        if st.button(label, key="load_saved", icon=":material/history:"):
+            load_saved.clear()
+            with st.spinner("Loading saved reviews"):
+                st.session_state["saved_rows"] = saved_rows = load_saved(50)
+    if saved_rows is not None:
+        items, kind = saved_items(saved_rows), "saved"
     else:
-        items = st.session_state.get("history", [])
-        st.info("Reviews are only kept for this visit. Connect Supabase to keep them (see README).")
+        items, kind = st.session_state.get("history", []), "from this visit"
+        if not storage.enabled():
+            st.info("Reviews are only kept for this visit. Connect Supabase to keep them (see README).")
+    st.caption(f"{len(items)} {kind}")
     if not items:
-        st.write("Nothing here yet.")
+        st.write("Nothing here yet." if not storage.enabled() else "Nothing here yet. Press Load saved reviews to fetch earlier ones.")
     for i, it in enumerate(items):
         with st.container(border=True):
             a, b, c, d = st.columns([2, 2, 3, 1.4])
