@@ -1,11 +1,12 @@
 """Turns an uploaded claim PDF into the claim dict the agents use.
 
 1. If the PDF carries an attached claim.json (the PDFs from make_claim_pdfs.py do), use it exactly.
-2. Otherwise read the form text and ask Claude to pull out the fields. The PDF text is treated as DATA only:
+2. Otherwise read the form text and ask Claude to pull out the fields.
+   Scanned pages are read with OCR first. The PDF text is treated as DATA only:
    the model's answer is parsed and validated by code, and it never decides the verdict.
 """
 import json
-from llm import extract_json
+from llm import extract_json, read_page
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PAGES = 6
@@ -27,15 +28,25 @@ def validate(c):
     """Returns an error message if the claim is not usable, else None."""
     if not isinstance(c, dict):
         return "The claim must be one JSON object."
-    for k in REQUIRED:
-        if k not in c:
-            return f"Missing field: {k}"
+    missing = [k for k in REQUIRED if k not in c]
+    if missing:
+        return "Missing fields: " + ", ".join(missing)
     if not isinstance(c["lines"], list) or not c["lines"]:
         return "'lines' must be a non-empty list."
     for i, l in enumerate(c["lines"], 1):
         if not isinstance(l, dict) or "line_no" not in l or "procedure_code" not in l:
             return f"Line {i} needs 'line_no' and 'procedure_code'."
     return None
+
+
+def page_text(page):
+    """The text of one page. A scanned page has no text layer, so its image is read with OCR."""
+    import pymupdf
+    text = page.get_text()
+    if len(text.strip()) >= 40 or not page.get_images():
+        return text
+    zoom = min(200 / 72, 2000 / max(page.rect.width, page.rect.height))   # sharp, but within image size limits
+    return read_page(page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom)).tobytes("png")) or text
 
 
 def extract_claim(data: bytes):
@@ -59,9 +70,9 @@ def extract_claim(data: bytes):
     except Exception:
         pass   # fall through to reading the text
 
-    text = "\n".join(p.get_text() for p in doc)[:20000]
+    text = "\n".join(page_text(p) for p in doc)[:20000]
     if len(text.strip()) < 40:
-        return None, None, "No text found in this PDF (it may be a scan). Upload a text-based PDF."
+        return None, None, "No text could be read from this PDF. If it is a scan, the OCR step is off or failed: check ANTHROPIC_API_KEY."
     raw = extract_json(text, SYSTEM)
     if not raw:
         return None, None, "Could not read the claim from this PDF (the AI step is off or failed). Check ANTHROPIC_API_KEY."
