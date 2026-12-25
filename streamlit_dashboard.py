@@ -8,7 +8,6 @@ import streamlit as st
 
 import storage
 from agents import CLAIMS, RULES
-from claim_checker import ORDER, stream_review
 from pdf_reader import extract_claim, validate
 
 st.set_page_config(page_title="Claim Denial Checker", page_icon=":material/health_and_safety:", layout="wide")
@@ -130,7 +129,9 @@ def pretty_when(iso):
         return iso[:16]
 
 
+@st.cache_resource(show_spinner=False)
 def sample_pdf(cid):
+    """A sample PDF's bytes, read from disk once and then shared by reference (never re-read or copied)."""
     path = os.path.join(PDF_DIR, cid + ".pdf")
     return open(path, "rb").read() if os.path.exists(path) else None
 
@@ -141,47 +142,62 @@ def first_page_png(pdf_bytes, dpi):
 
 
 @st.cache_resource(show_spinner=False)
-def thumbs():
-    """Tiny blurry first-page thumbnails of every sample PDF. Built once per server start, shared by all visitors."""
-    out = {}
-    for cid in CLAIMS:
-        data = sample_pdf(cid)
-        if data:
-            out[cid] = first_page_png(data, THUMB_DPI)
-    return out
+def sample_thumb(rid):
+    """Tiny blurry first-page preview of ONE sample PDF. Made only when that sample is picked, then cached."""
+    data = sample_pdf(rid)
+    return first_page_png(data, THUMB_DPI) if data else None
 
 
-thumbs()   # warm the cache at start so the first click is instant
+def gate():
+    """The agent graph module (it pulls in langgraph). Imported on first use, not when the page loads."""
+    import importlib
+    return importlib.import_module("claim_checker")
 
 
-@st.cache_data(show_spinner=False, max_entries=24)
-def page_png(pdf_bytes, dpi):
-    return first_page_png(pdf_bytes, dpi)
+@st.cache_resource(show_spinner=False)
+def warm_up():
+    """After the first screen is drawn, load the heavy libraries in the background so the first review starts fast."""
+    import importlib
+    import threading
+
+    def go():
+        names = ["claim_checker", "pymupdf", "anthropic"] + (["supabase"] if storage.enabled() else [])
+        for n in names:
+            try:
+                importlib.import_module(n)
+            except Exception:
+                pass
+    threading.Thread(target=go, daemon=True).start()
+    return True
 
 
-@st.cache_data(ttl=120, show_spinner=False)
+@st.cache_resource(ttl=120, show_spinner=False)
 def load_saved(limit):
     """Saved reviews from Supabase. Only called when the user asks, then cached for two minutes."""
     return storage.recent_reviews(limit)
 
 
-@st.cache_data(ttl=300, show_spinner=False, max_entries=10)
-def fetch_pdf(path):
-    """One stored PDF, fetched only when the user clicks View PDF on it."""
-    return storage.download(path)
+@st.cache_resource(ttl=300, show_spinner=False, max_entries=10)
+def stored_pdf(path):
+    """One stored PDF and its page image, fetched and rendered once when View PDF is clicked, then shared by reference
+    (the History page and any other view reuse it). A failed fetch raises, so a failure is never cached."""
+    data = storage.download(path)
+    if not data:
+        raise LookupError(path)
+    return data, first_page_png(data, VIEW_DPI)
 
 
-def steps_html(status, detail=None):
+def steps_html(status, detail=None, live=False):
     """Four agent cards in a row (used live while running, and for the final result)."""
     cards = []
-    for _, agent in ORDER:
+    for _, agent in gate().ORDER:
         s = status[agent]
         title, doing = AGENTS[agent]
         line = doing if s == "Running" else (detail or {}).get(agent, "Waiting" if s == "Pending" else s)
         cards.append(f'<div class="pstep {s.lower()}"><div class="h">{STATE_ICON.get(s, STATE_ICON["Pending"])}{title}</div>'
                      f'<div class="d">{esc(line)}</div><div class="st">{"" if s == "Running" else s}</div></div>')
     arrow = '<div class="arrow">&rarr;</div>'
-    return '<div class="pipe">' + arrow.join(cards) + "</div>"
+    return '<div class="pipe">' + arrow.join(cards) + "</div>" + ('<div style="height:16px"></div>' if live else "")
 
 
 def agent_details(state):
@@ -221,12 +237,13 @@ def saved_items(rows):
 
 @st.dialog("Stored claim PDF", width="large")
 def view_pdf(path, claim_id):
-    with st.spinner("Loading this PDF"):
-        data = fetch_pdf(path)
-    if not data:
+    try:
+        with st.spinner("Loading this PDF"):
+            data, png = stored_pdf(path)
+    except Exception:
         st.error("Could not load this PDF.")
         return
-    st.image(page_png(data, VIEW_DPI), caption=f"{claim_id}, page 1", width="stretch")
+    st.image(png, caption=f"{claim_id}, page 1", width="stretch")
     st.download_button("Download PDF", data, file_name=f"{claim_id}.pdf", mime="application/pdf",
                        width="stretch", icon=":material/download:")
 
@@ -267,7 +284,7 @@ def page_checker():
                 st.warning(f"Only the first {MAX_FILES} files will be checked.")
         elif mode == MODES[1]:
             sample_id = st.selectbox("Claim", list(CLAIMS.keys()))
-            c, thumb = CLAIMS[sample_id], thumbs().get(sample_id)
+            c, thumb = CLAIMS[sample_id], sample_thumb(sample_id)
             left, right = st.columns([4, 1.3])
             with left:
                 st.markdown(f"**{sample_id}**")
@@ -318,19 +335,20 @@ def page_checker():
         return jobs
 
     def run_one(job, pause):
-        status, detail, final = {a: "Pending" for _, a in ORDER}, {}, None
+        G = gate()
+        status, detail, final = {a: "Pending" for _, a in G.ORDER}, {}, None
         board = st.empty()
         status["ClaimReader"] = "Running"
-        board.markdown(steps_html(status), unsafe_allow_html=True)
+        board.markdown(steps_html(status, live=True), unsafe_allow_html=True)
         time.sleep(pause)   # short pause so each stage is visible; the rule checks themselves take milliseconds
-        for i, (_, agent, state) in enumerate(stream_review(job["claim_id"], job["claim"]), 1):
+        for i, (_, agent, state) in enumerate(G.stream_review(job["claim_id"], job["claim"]), 1):
             final = state
             status[agent] = state["status"][agent]
             detail[agent] = (state["logs"][-1].split(": ", 1)[-1] if state["logs"] else "Done").replace("_", " ")
-            nxt = ORDER[i][1] if i < len(ORDER) else None
+            nxt = G.ORDER[i][1] if i < len(G.ORDER) else None
             if nxt and status[agent] != "Failed":
                 status[nxt] = "Running"
-            board.markdown(steps_html(status, detail), unsafe_allow_html=True)
+            board.markdown(steps_html(status, detail, live=True), unsafe_allow_html=True)
             if nxt:
                 time.sleep(pause)
         return final
@@ -486,11 +504,16 @@ def page_history():
                 view_pdf(it["path"], it["claim_id"])
 
 
+@st.cache_resource(show_spinner=False)
+def rule_rows():
+    return [{"Rule": r["rule_id"], "Title": r["title"], "Procedures": ", ".join(r["procedure_codes"]),
+             "Check": r["kind"].replace("_", " "), "Fix": r["fix"]} for r in RULES]
+
+
 def page_rules():
     st.markdown('<div class="crumb">Payer Rules</div>', unsafe_allow_html=True)
     st.caption("The coverage rules the Rule Finder and Insurer Critic use. These are made-up sample rules for the demo.")
-    st.dataframe([{"Rule": r["rule_id"], "Title": r["title"], "Procedures": ", ".join(r["procedure_codes"]),
-                   "Check": r["kind"].replace("_", " "), "Fix": r["fix"]} for r in RULES], width="stretch", hide_index=True)
+    st.dataframe(rule_rows(), width="stretch", hide_index=True)
 
 
 pages = [st.Page(page_checker, title="Claim Checker", icon=":material/assignment_turned_in:", default=True),
@@ -504,3 +527,4 @@ with st.sidebar:
     st.markdown(f'<div class="side-note">{svg(SHIELD_PLAIN, "#94a3b8", 18)}<span>Demo. Use made-up data only.</span></div>',
                 unsafe_allow_html=True)
 nav.run()
+warm_up()   # after the first screen is drawn
