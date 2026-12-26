@@ -1,10 +1,11 @@
 [theme]
 base = "light"
-primaryColor = "#1e3a6e"
-backgroundColor = "#f5f6f8"
+primaryColor = "#3b36f0"
+backgroundColor = "#fbfbff"
 secondaryBackgroundColor = "#ffffff"
-textColor = "#111827"
-font = "sans serif"
+textColor = "#14142b"
+font = "Onest:https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap"
+baseRadius = "0.7rem"
 
 [server]
 headless = true

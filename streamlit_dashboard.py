@@ -50,55 +50,112 @@ SPIN = '<path d="M12 3a9 9 0 1 0 9 9"/>'
 DASH = '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'
 STATE_ICON = {
     "Pending": svg(RING, "#94a3b8", 20), "Done": svg(CHECK, "#16a34a", 20), "Failed": svg(CROSS, "#dc2626", 20),
-    "Skipped": svg(DASH, "#94a3b8", 20), "Running": '<span class="spin">' + svg(SPIN, "#2563eb", 20) + "</span>",
+    "Skipped": svg(DASH, "#94a3b8", 20), "Running": '<span class="spin">' + svg(SPIN, "#3b36f0", 20) + "</span>",
 }
 
 CSS = """
 <style>
 #MainMenu, footer {visibility:hidden;}
-[data-testid="stHeader"] {background:transparent;}
-.block-container {padding-top: 1.2rem; max-width: 1500px;}
-/* sidebar */
-[data-testid="stSidebar"] {background:#0f1b2d; border-right:0;}
-[data-testid="stSidebar"] * {color:#cbd5e1;}
-[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] {border-radius:8px; padding:.45rem .7rem; margin:2px 0;}
-[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"]:hover {background:rgba(255,255,255,.07);}
-[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"][aria-current="page"] {background:rgba(255,255,255,.12);}
-[data-testid="stSidebar"] a[aria-current="page"] * {color:#fff; font-weight:600;}
-.brand {display:flex; align-items:center; gap:12px; padding:.4rem .4rem 1rem; border-bottom:1px solid rgba(255,255,255,.1); margin-bottom:.8rem;}
-.brand .t {color:#fff !important; font-weight:700; font-size:1.15rem; line-height:1.2;}
-.side-note {display:flex; gap:8px; align-items:center; padding:.6rem .7rem; border:1px solid rgba(255,255,255,.14);
-  border-radius:8px; font-size:.78rem; margin-top:2rem;}
+[data-testid="stHeader"] {background:transparent; pointer-events:none;}
+[data-testid="stHeader"] button, [data-testid="stHeader"] a {pointer-events:auto;}
+[data-testid="stMain"] {overflow-x:clip;}
+[data-testid="stMainBlockContainer"] {padding-top:1.1rem; max-width:1180px; position:relative; isolation:isolate;}
+/* blue-violet glow behind the top of the page: short on inner pages, tall behind the home hero */
+[data-testid="stMainBlockContainer"]::before {content:""; position:absolute; z-index:-1; top:0; left:50%; width:100vw; height:420px;
+  transform:translateX(-50%); pointer-events:none;
+  background:radial-gradient(ellipse 62% 78% at 50% 0%, #3b36ee 0%, #433eef 45%, rgba(92,86,240,.85) 66%, rgba(150,148,247,0) 100%),
+    linear-gradient(180deg, #4a47ee 0%, #7c7bf2 40%, rgba(251,251,255,0) 100%);}
+[data-testid="stMainBlockContainer"]:has(.hero)::before {height:820px;}
+/* top nav */
+.st-key-topnav {background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.28); border-radius:16px; padding:8px 10px 8px 18px;
+  backdrop-filter:blur(14px); max-width:900px; margin:0 auto;}
+.brand {display:flex; align-items:center; gap:9px; color:#fff; font-weight:700; font-size:1.05rem; white-space:nowrap;}
+.st-key-topnav a[data-testid="stPageLink-NavLink"] {background:transparent; padding:.25rem .5rem;}
+.st-key-topnav a[data-testid="stPageLink-NavLink"] * {color:rgba(255,255,255,.78); font-size:.88rem; white-space:nowrap;}
+.st-key-topnav a[data-testid="stPageLink-NavLink"]:hover * {color:#fff;}
+.st-key-navon a[data-testid="stPageLink-NavLink"] * {color:#fff; font-weight:600;}
+.st-key-navon a[data-testid="stPageLink-NavLink"] p {text-decoration:underline; text-underline-offset:5px;}
+.st-key-topnav [data-testid="stMarkdownContainer"], [class*="st-key-box_head"] [data-testid="stMarkdownContainer"] {margin-bottom:0;}
+.st-key-new_review button {background:#fff; color:#111133; border:0; font-weight:600;}
+.st-key-new_review button:hover {background:#eef0ff; color:#2a25c9;}
+/* hero and inner page headers */
+.hero, .phead {text-align:center; color:#fff;}
+.hero {padding:36px 0 44px;} .phead {padding:22px 0 30px;}
+.badge {display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:8px; font-size:.78rem;
+  background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3);}
+.hero .h {font-size:clamp(2rem,4.6vw,3.3rem); line-height:1.08; font-weight:700; letter-spacing:-.025em; margin:18px auto 14px;}
+.hero .p {max-width:560px; margin:0 auto 24px; font-size:1.05rem; line-height:1.55; color:rgba(255,255,255,.92);}
+.cta {display:inline-block; background:#fff; color:#111133 !important; text-decoration:none !important; font-weight:600;
+  padding:12px 30px; border-radius:10px; box-shadow:0 10px 30px rgba(20,16,120,.25);}
+.cta:hover {background:#eef0ff;}
+.phead .h {display:flex; justify-content:center; align-items:center; gap:12px; flex-wrap:wrap; font-size:2.1rem; font-weight:700;
+  letter-spacing:-.02em; line-height:1.15;}
+.phead .p {margin-top:6px; color:rgba(255,255,255,.9);}
+.anchor {display:block; position:relative; top:-16px;}
+/* three overlapping home cards */
+.home-cards {display:grid; grid-template-columns:1fr 1.7fr 1fr; gap:14px; align-items:center; margin-bottom:26px;}
+.glass {background:linear-gradient(180deg, rgba(255,255,255,.97), rgba(255,255,255,.82)); border:1px solid rgba(255,255,255,.9);
+  border-radius:22px; padding:18px; box-shadow:0 18px 50px rgba(48,42,170,.13); min-width:0; color:#14142b;}
+.glass .hd {display:flex; align-items:center; gap:10px; font-weight:600; margin-bottom:14px;}
+.glass .lab {font-size:.75rem; color:#6b7090;} .glass .big {font-size:2rem; font-weight:700; letter-spacing:-.02em; line-height:1.15;}
+.glass .big small {font-size:.72rem; font-weight:500; color:#8a8fb0; margin-left:5px; letter-spacing:0;}
+.ico {display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:50%; flex:none; color:#fff;
+  background:linear-gradient(145deg,#6b66ff,#2b24d9); box-shadow:inset 0 0 0 3px rgba(255,255,255,.28), 0 4px 10px rgba(59,54,240,.3);}
+.minis {display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;}
+.mini {border:1px solid #c9c8fb; border-radius:12px; padding:10px; background:rgba(238,238,255,.45);}
+.mini b {display:block; font-size:1.35rem;} .mini span {font-size:.74rem; color:#6b7090; line-height:1.3; display:block;}
+.bars {display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px;}
+.bar {text-align:center; font-size:.8rem; color:#4a4e6d;}
+.bar .track {height:128px; display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:8px;}
+.bar .fill {border-radius:6px 6px 8px 8px; background:linear-gradient(180deg, rgba(232,234,252,.25), #e6e8fb);
+  display:flex; align-items:flex-start; justify-content:center; padding-top:6px; font-weight:600; min-height:30px;}
+.bar.top .fill {background:linear-gradient(180deg, rgba(186,200,248,.25), #9fb4f3); color:#1f1b8f;}
+.chips {display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; background:#f6f6fb; border-radius:14px; padding:12px; justify-content:center;}
+.chips span {width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.74rem;
+  font-weight:600; color:#2a25c9; background:linear-gradient(145deg,#fff,#dddcff); border:2px solid #fff; box-shadow:0 2px 6px rgba(48,42,170,.15);}
+/* intake switcher */
+[data-testid="stLayoutWrapper"]:has(> .st-key-modes) {align-self:center; width:auto;}
+.st-key-modes {background:#fff; border:1px solid #e8e9f6; border-radius:14px; padding:5px; width:fit-content !important; align-self:center;
+  box-shadow:0 8px 24px rgba(48,42,170,.10);}
+.st-key-modes button {border:0;}
 /* cards */
-.card {background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:18px 20px; margin-bottom:14px;}
-.card h3, .card h3 {margin:0 0 2px !important; padding:0 !important; font-size:1.05rem !important;}
-.muted {color:#6b7280; font-size:.85rem;}
-.crumb {font-size:1.25rem; color:#6b7280; padding-top:.35rem;} .crumb b {color:#111827; font-weight:600;}
+div[data-testid="stExpander"] details {background:#fff; border:1px solid #e8e9f6; border-radius:18px; box-shadow:0 10px 30px rgba(48,42,170,.07);}
+div[data-testid="stExpander"] div[data-testid="stExpander"] details {box-shadow:none; border-radius:12px;}
+.card, [class*="st-key-box_"] {background:#fff; border:1px solid #e8e9f6 !important; border-radius:18px !important;
+  box-shadow:0 10px 30px rgba(48,42,170,.07);}
+.card {padding:18px 20px; margin-bottom:14px;}
+.card h3 {margin:0 0 2px !important; padding:0 !important; font-size:1.05rem !important;}
+.muted {color:#6b7090; font-size:.85rem;}
 .pill {display:inline-flex; align-items:center; gap:6px; padding:3px 11px; border-radius:999px; font-size:.8rem; font-weight:600;}
 .pill i {width:7px; height:7px; border-radius:50%; background:currentColor; display:inline-block;}
 .pill.ok {background:#dcfce7; color:#166534;} .pill.warn {background:#fef3c7; color:#92400e;}
 .pill.bad {background:#fee2e2; color:#991b1b;} .pill.gray {background:#f1f5f9; color:#334155;}
 .head {display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
-.head .title {font-size:1.6rem; font-weight:700;}
-.metrics {display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:14px;}
-.metric {border:1px solid #e5e7eb; border-radius:10px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center;}
-.metric .n {font-size:1.7rem; font-weight:700; line-height:1.1;} .metric .l {color:#6b7280; font-size:.85rem;}
-.banner {display:flex; gap:14px; border-radius:12px; padding:16px 20px; margin-bottom:14px; border:1px solid;}
-.banner.ok {background:#f0fdf4; border-color:#86efac;} .banner.warn {background:#fffbeb; border-color:#fcd34d;}
-.banner.bad {background:#fef2f2; border-color:#fca5a5;}
+.head .title {font-size:1.5rem; font-weight:700; letter-spacing:-.02em;}
+.metrics {display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:6px;}
+.metric {background:#fff; border:1px solid #e8e9f6; border-radius:18px; padding:14px 16px; display:flex; flex-direction:column; gap:10px;
+  box-shadow:0 10px 30px rgba(48,42,170,.07);}
+.metric .l {display:flex; align-items:center; gap:10px; font-weight:600; font-size:.9rem;}
+.metric .n {font-size:1.9rem; font-weight:700; line-height:1.1; letter-spacing:-.02em;}
+.banner {display:flex; gap:14px; border-radius:18px; padding:16px 20px; margin-bottom:14px; border:1px solid;}
+.banner.ok {background:#f0fdf4; border-color:#bbf7d0;} .banner.warn {background:#fffbeb; border-color:#fde68a;}
+.banner.bad {background:#fef2f2; border-color:#fecaca;}
 .banner .m {font-weight:600;} .banner .s {color:#374151; font-size:.92rem; margin-top:8px;}
 .pipe {display:grid; grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr); gap:6px; align-items:stretch; margin-top:12px;}
 .pipe .arrow {align-self:center;}
-.pstep {border:1px solid #e5e7eb; border-radius:10px; padding:10px 12px; display:flex; flex-direction:column;}
-.pstep .h {display:flex; gap:8px; align-items:center; font-weight:600; font-size:.88rem; white-space:nowrap;}
-.pstep .d {color:#4b5563; font-size:.85rem; margin-top:8px;} .pstep .st {color:#6b7280; font-size:.8rem;}
-.pstep.running {border-color:#3b82f6; background:#eff6ff;} .pstep.failed {border-color:#fca5a5; background:#fef2f2;}
-.arrow {color:#9ca3af; text-align:center;}
+.pstep {background:#fff; border:1px solid #e1e2f5; border-radius:14px; padding:12px; display:flex; flex-direction:column;}
+.pstep .h {display:flex; gap:8px; align-items:center; font-weight:600; font-size:.86rem;}
+.pstep .d {color:#4a4e6d; font-size:.84rem; margin-top:8px;} .pstep .st {color:#6b7090; font-size:.8rem;}
+.pstep.running {border-color:#3b36f0; background:#eeeeff;} .pstep.failed {border-color:#fca5a5; background:#fef2f2;}
+.arrow {color:#a5a8c8; text-align:center;}
 .spin {display:inline-flex; animation: sp 1s linear infinite;} @keyframes sp {to {transform: rotate(360deg);}}
-.rev {border-top:1px solid #eef0f3; padding:12px 4px 4px;}
-.rev .r1 {display:flex; justify-content:space-between; align-items:center; font-weight:600;}
-.rev .r2 {color:#6b7280; font-size:.82rem; margin-top:2px;}
-div[data-testid="stExpander"] {background:#fff; border-radius:12px;}
+@media (max-width: 800px) {
+  .home-cards, .pipe {grid-template-columns:1fr;} .pipe .arrow {display:none;}
+  .metrics {grid-template-columns:1fr 1fr;}
+  .st-key-topnav a [data-testid="stIconMaterial"] {display:none;}
+  .st-key-modes {gap:2px;} .st-key-modes button {padding-left:.5rem; padding-right:.5rem;} .st-key-modes button p {font-size:.85rem;}
+  [data-testid="stMainBlockContainer"]:has(.hero)::before {height:760px;}
+}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -253,16 +310,7 @@ def view_pdf(path, claim_id):
                        width="stretch", icon=":material/download:")
 
 
-def review_cards(items, prefix):
-    for i, it in enumerate(items):
-        st.markdown(f'<div class="rev"><div class="r1"><span>{esc(it["claim_id"])}</span>{pill(it["verdict"])}</div>'
-                    f'<div class="r2">{esc(SOURCE.get(it["source"], it["source"]))} · {esc(it["when"])}</div></div>',
-                    unsafe_allow_html=True)
-        if it.get("path") and st.button("View PDF", key=f"{prefix}_{i}", width="stretch", icon=":material/visibility:"):
-            view_pdf(it["path"], it["claim_id"])
-
-
-# ------------------------------------------------------------------ sidebar and navigation
+# ------------------------------------------------------------------ inputs kept across pages
 KEEP_KEYS = ("mode", "sample_pick", "paste_text")
 
 
@@ -292,20 +340,101 @@ def _clear_json():
     st.session_state["kept_json"] = ""
 
 
+# ------------------------------------------------------------------ layout pieces
+
+DOC = '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>'
+BARS = '<path d="M5 20v-7M12 20V5M19 20v-10"/>'
+BOOK = '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>'
+BOLT = '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'
+WRENCH = '<path d="M14 6a4 4 0 0 0 5 5l-8 8a2.8 2.8 0 0 1-4-4z"/><path d="M14 6l3-3"/>'
+
+
+def icon_badge(body):
+    return f'<span class="ico">{svg(body, "#fff", 18)}</span>'
+
+
+def page_header(title, subtitle, extra=""):
+    """Centred white title on the gradient. `title` and `subtitle` are escaped here; `extra` must be safe markup."""
+    st.markdown(f'<div class="phead"><div class="h"><span>{esc(title)}</span>{extra}</div>'
+                f'<div class="p">{esc(subtitle)}</div></div>', unsafe_allow_html=True)
+
+
+def hero():
+    st.markdown(
+        f'<div class="hero"><span class="badge">{svg(BOLT, "#fff", 14)}Demo with made-up data only</span>'
+        '<div class="h">Catch claim denials<br>before you send</div>'
+        '<div class="p">Four agents check each claim against payer rules, the way an insurer would, '
+        'and tell you what to fix.</div>'
+        '<a class="cta" href="#new-review" target="_self">Start a review</a></div>', unsafe_allow_html=True)
+
+
+def home_cards():
+    """Three summary cards under the hero. Every number is real: the rule book, this visit's reviews, the samples."""
+    codes = {c for r in RULES for c in r["procedure_codes"]}
+    kinds = {r["kind"] for r in RULES}
+    history = st.session_state.get("history", [])
+    counts = {v: sum(1 for h in history if h["verdict"] == v) for v in VERDICT}
+    most = max(counts.values())
+    bars = ""
+    for verdict, (label, _) in VERDICT.items():
+        n = counts[verdict]
+        height = 30 + (round(98 * n / most) if most else 0)
+        bars += (f'<div class="bar{" top" if most and n == most else ""}"><div class="track">'
+                 f'<div class="fill" style="height:{height}px">{n}</div></div>{label}</div>')
+    chips = "".join(f"<span>{esc(cid.split('-')[-1])}</span>" for cid in CLAIMS)
+    note = f"review{'s' if len(history) != 1 else ''}" if history else "reviews so far"
+    st.markdown(
+        '<div class="home-cards">'
+        f'<div class="glass"><div class="hd">{icon_badge(BOOK)}Payer rules</div><div class="lab">Sample rules loaded</div>'
+        f'<div class="big">{len(RULES)}<small>rules</small></div><div class="minis">'
+        f'<div class="mini"><b>{len(codes)}</b><span>Procedure codes covered</span></div>'
+        f'<div class="mini"><b>{len(kinds)}</b><span>Kinds of rule check</span></div></div></div>'
+        f'<div class="glass"><div class="hd">{icon_badge(BARS)}This visit</div><div class="lab">Claims checked</div>'
+        f'<div class="big">{len(history)}<small>{note}</small></div><div class="bars">{bars}</div></div>'
+        f'<div class="glass"><div class="hd">{icon_badge(DOC)}Sample claims</div><div class="lab">Ready to try</div>'
+        f'<div class="big">{len(CLAIMS)}<small>claims</small></div><div class="chips">{chips}</div></div>'
+        '</div>', unsafe_allow_html=True)
+
+
+def top_nav(pages, current):
+    with st.container(key="topnav", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        st.markdown(f'<div class="brand">{svg(SHIELD, "#fff", 26, 1.9)}Claim Denial Checker</div>',
+                    unsafe_allow_html=True, width="content")
+        with st.container(horizontal=True, width="content", vertical_alignment="center"):
+            for i, p in enumerate(pages):
+                with st.container(key="navon" if p.title == current.title else f"navoff_{i}", width="content"):
+                    st.page_link(p, icon=None, width="content")
+        if st.button("New review", key="new_review"):
+            st.session_state.pop("results", None)
+            st.session_state["open_input"] = True
+            if current.title != pages[0].title:
+                st.switch_page(pages[0])
+            st.rerun()
+
+
 def page_checker():
     keep_inputs()
     st.session_state.setdefault("mode", MODES[0])
     results = st.session_state.get("results")
-    current = results[0]["claim_id"] if results and results[0].get("claim_id") else "New review"
 
-    # ---- top bar
-    crumb, b1, b2, b3 = st.columns([5, 1.5, 1.4, 1.3])
-    crumb.markdown(f'<div class="crumb">Claim Checker / <b>{esc(str(current))}</b></div>', unsafe_allow_html=True)
-    for col, m in zip((b1, b2, b3), MODES):
-        if col.button(m, key="mode_" + m, type="primary" if st.session_state["mode"] == m else "secondary", width="stretch"):
-            st.session_state["mode"] = m
-            st.session_state["open_input"] = True
-            st.rerun()
+    # ---- header: the hero until something has been reviewed, then a short title
+    if not results:
+        hero()
+        home_cards()
+    elif len(results) == 1:
+        rep = results[0]["state"]["report"] if results[0]["state"] else None
+        page_header(f"Claim {rep['claim_id']}" if rep else results[0]["name"], "Pre-submission review",
+                    pill(rep["verdict"]) if rep else "")
+    else:
+        page_header(f"{len(results)} files checked", "Pre-submission review")
+
+    st.markdown('<span class="anchor" id="new-review"></span>', unsafe_allow_html=True)
+    with st.container(key="modes", horizontal=True, width="content"):
+        for m in MODES:
+            if st.button(m, key="mode_" + m, type="primary" if st.session_state["mode"] == m else "secondary"):
+                st.session_state["mode"] = m
+                st.session_state["open_input"] = True
+                st.rerun()
     mode = st.session_state["mode"]
 
     # ---- input
@@ -430,12 +559,9 @@ def page_checker():
         st.rerun()   # redraw so the top bar and Past Reviews panel show the new review
 
     if not results:
-        st.markdown(f'<div class="card"><div class="head">{svg(SHIELD, "#1e3a6e", 28)}<div class="title">Ready when you are</div></div>'
-                    '<div class="muted" style="margin-top:6px">Choose Upload Claim PDF, Sample Claim or Paste JSON above, then run a review. '
-                    "Four agents check the claim the way an insurer would and tell you what to fix before sending.</div></div>",
-                    unsafe_allow_html=True)
-    elif len(results) == 1:
-        show_result(results[0], 0)
+        return
+    if len(results) == 1:
+        show_result(results[0], 0, titled=False)
     else:
         rows = ""
         unreadable = '<span class="pill gray">Not reviewed</span>'
@@ -453,7 +579,7 @@ def page_checker():
                 show_result(r, i)
 
 
-def show_result(r, idx):
+def show_result(r, idx, titled=True):
     if r["error"]:
         if hasattr(r["error"], "text"):
             st.warning(f"{r['name']}: {r['error']}")
@@ -475,9 +601,11 @@ def show_result(r, idx):
     rules = sum(len(v) for v in state["found_rules"].values())
     rk, rk_color = risk(rep)
 
-    top, exp = st.columns([4, 1])
+    title = f'<span class="title">Claim {esc(rep["claim_id"])}</span>{pill(rep["verdict"])}' if titled else ""
+    head = st.container(key=f"box_head_{idx}", border=True)
+    top, exp = head.columns([4, 1], vertical_alignment="center")
     top.markdown(
-        f'<div class="head"><span class="title">Claim {esc(rep["claim_id"])}</span>{pill(rep["verdict"])}{saved_html}</div>'
+        f'<div class="head">{title}{saved_html}</div>'
         f'<div class="muted" style="margin:4px 0 0">Source: {esc(SOURCE.get(r["source"], r["source"]))} · Checked: {esc(r["when"])}'
         f' · {lines} line item{"s" if lines != 1 else ""} · {esc(r["name"])}</div>', unsafe_allow_html=True)
     exp.download_button("Export Report", report_markdown(r), file_name=f"{rep['claim_id']}-report.md", mime="text/markdown",
@@ -485,13 +613,11 @@ def show_result(r, idx):
     if r.get("method") == "ai":
         st.caption("This claim was read from the PDF by AI extraction. Please check the fields.")
 
-    st.markdown(
-        '<div class="metrics">'
-        f'<div class="metric"><div><div class="n">{len(rep["warnings"])}</div><div class="l">Warnings</div></div></div>'
-        f'<div class="metric"><div><div class="n">{len(rep["fixes"])}</div><div class="l">Suggested Fixes</div></div></div>'
-        f'<div class="metric"><div><div class="n">{rules}</div><div class="l">Rule{"s" if rules != 1 else ""} Matched</div></div></div>'
-        f'<div class="metric"><div><div class="n" style="color:{rk_color}">{rk}</div><div class="l">Denial Risk</div></div>'
-        f'{svg(SHIELD_PLAIN, rk_color, 40, 1.5)}</div></div>', unsafe_allow_html=True)
+    tiles = [(ALERT, "Warnings", len(rep["warnings"]), ""), (WRENCH, "Suggested fixes", len(rep["fixes"]), ""),
+             (BOOK, f"Rule{'s' if rules != 1 else ''} matched", rules, ""), (SHIELD_PLAIN, "Denial risk", rk, f' style="color:{rk_color}"')]
+    st.markdown('<div class="metrics">' + "".join(
+        f'<div class="metric"><div class="l">{icon_badge(body)}{label}</div><div class="n"{style}>{value}</div></div>'
+        for body, label, value, style in tiles) + "</div>", unsafe_allow_html=True)
     st.write("")
 
     cid = esc(rep["claim_id"])
@@ -508,11 +634,11 @@ def show_result(r, idx):
 
     if rep["warnings"] or rep["fixes"]:
         c1, c2 = st.columns(2)
-        with c1, st.container(border=True):
+        with c1, st.container(key=f"box_warn_{idx}", border=True):
             st.markdown('<h3 style="font-size:1.05rem;padding:0;margin:0 0 8px">Warnings</h3>', unsafe_allow_html=True)
             st.dataframe([{"Line": w["line_no"], "Rule": w["rule_id"], "Reason": w["reason"]} for w in rep["warnings"]],
                          hide_index=True, width="stretch")
-        with c2, st.container(border=True):
+        with c2, st.container(key=f"box_fix_{idx}", border=True):
             st.markdown('<h3 style="font-size:1.05rem;padding:0;margin:0 0 8px">Suggested fixes</h3>', unsafe_allow_html=True)
             for f in rep["fixes"]:
                 st.write(f"- ({f['rule_id']}) {f['suggestion']}")
@@ -526,11 +652,12 @@ def show_result(r, idx):
 
 
 def page_history():
-    st.markdown('<div class="crumb">Past Reviews</div>', unsafe_allow_html=True)
+    page_header("Past Reviews", "Claims you have checked before")
     saved_rows = st.session_state.get("saved_rows")
+    panel = st.container(key="box_history", border=True)
     if storage.enabled():
         label = "Refresh saved reviews" if saved_rows is not None else "Load saved reviews"
-        if st.button(label, key="load_saved", icon=":material/history:"):
+        if panel.button(label, key="load_saved", icon=":material/history:"):
             load_saved.clear()
             with st.spinner("Loading saved reviews"):
                 st.session_state["saved_rows"] = saved_rows = load_saved(50)
@@ -539,12 +666,12 @@ def page_history():
     else:
         items, kind = st.session_state.get("history", []), "from this visit"
         if not storage.enabled():
-            st.info("Reviews are only kept for this visit. Connect Supabase to keep them (see README).")
-    st.caption(f"{len(items)} {kind}")
+            panel.info("Reviews are only kept for this visit. Connect Supabase to keep them (see README).")
+    panel.caption(f"{len(items)} {kind}")
     if not items:
-        st.write("Nothing here yet." if not storage.enabled() else "Nothing here yet. Press Load saved reviews to fetch earlier ones.")
+        panel.write("Nothing here yet." if not storage.enabled() else "Nothing here yet. Press Load saved reviews to fetch earlier ones.")
     for i, it in enumerate(items):
-        with st.container(border=True):
+        with st.container(key=f"box_hist_{i}", border=True):
             a, b, c, d = st.columns([2, 2, 3, 1.4])
             a.markdown(f"**{esc(it['claim_id'])}**")
             b.markdown(pill(it["verdict"]), unsafe_allow_html=True)
@@ -560,20 +687,16 @@ def rule_rows():
 
 
 def page_rules():
-    st.markdown('<div class="crumb">Payer Rules</div>', unsafe_allow_html=True)
-    st.caption("The coverage rules the Rule Finder and Insurer Critic use. These are made-up sample rules for the demo.")
-    st.dataframe(rule_rows(), width="stretch", hide_index=True)
+    page_header("Payer Rules", "The coverage rules the Rule Finder and Insurer Critic use")
+    with st.container(key="box_rules", border=True):
+        st.caption("These are made-up sample rules for the demo.")
+        st.dataframe(rule_rows(), width="stretch", hide_index=True)
 
 
 pages = [st.Page(page_checker, title="Claim Checker", icon=":material/assignment_turned_in:", default=True),
          st.Page(page_history, title="Past Reviews", icon=":material/history:", url_path="past-reviews"),
          st.Page(page_rules, title="Payer Rules", icon=":material/gavel:", url_path="payer-rules")]
 nav = st.navigation(pages, position="hidden")
-with st.sidebar:
-    st.markdown(f'<div class="brand">{svg(SHIELD, "#2dd4bf", 34, 1.8)}<div class="t">Claim Denial<br>Checker</div></div>', unsafe_allow_html=True)
-    for p in pages:
-        st.page_link(p)
-    st.markdown(f'<div class="side-note">{svg(SHIELD_PLAIN, "#94a3b8", 18)}<span>Demo. Use made-up data only.</span></div>',
-                unsafe_allow_html=True)
 keep_inputs()   # runs on every page, so the intake choices survive a page change
+top_nav(pages, nav)
 nav.run()
