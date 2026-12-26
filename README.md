@@ -1,7 +1,9 @@
 # Claim Denial Checker
 Live @ https://claim-denial-checker.onrender.com/
 
-<img width="2902" height="1638" alt="image" src="https://github.com/user-attachments/assets/90faa78e-d414-4e94-827e-c0bfc5b94ea8" />
+<img width="1209" height="787" alt="Screenshot 2026-12-26 at 3 50 37 AM" src="https://github.com/user-attachments/assets/4821586b-e450-4e2b-b3fd-9cd42a07a281" />
+<img width="1093" height="521" alt="Screenshot 2026-12-26 at 3 50 48 AM" src="https://github.com/user-attachments/assets/3c18a37f-7a0f-4062-b3cb-122005a44645" />
+
 
 Four agents check a medical claim before a clinic sends it. A billing worker decides.
 
