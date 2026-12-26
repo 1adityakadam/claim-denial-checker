@@ -6,6 +6,8 @@
    the model's answer is parsed and validated by code, and it never decides the verdict.
 """
 import json
+import re
+from datetime import date
 from llm import extract_json, read_page
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -25,6 +27,21 @@ modifiers are the codes in the MODIFIER columns of box 24D for that line, or [] 
 prior_auth_number is box 23. notes is box 19 text, if any. If a field is not on the form, leave it out; never guess."""
 
 
+def _iso_date(x):
+    """True only for a real date written YYYY-MM-DD."""
+    if not isinstance(x, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", x):
+        return False
+    try:
+        date.fromisoformat(x)
+        return True
+    except ValueError:
+        return False
+
+
+def _texts(x):
+    return isinstance(x, list) and all(isinstance(v, str) for v in x)
+
+
 def validate(c):
     """Returns an error message if the claim is not usable, else None."""
     if not isinstance(c, dict):
@@ -32,13 +49,22 @@ def validate(c):
     missing = [k for k in REQUIRED if k not in c]
     if missing:
         return "Missing fields: " + ", ".join(missing)
+    if not isinstance(c["claim_id"], str):
+        return "'claim_id' must be text."
+    if type(c["patient_age"]) is not int:
+        return "'patient_age' must be a whole number, without quotes."
+    if not _iso_date(c["date_of_service"]):
+        return "'date_of_service' must be a date written as YYYY-MM-DD."
     if not isinstance(c["lines"], list) or not c["lines"]:
         return "'lines' must be a non-empty list."
     for i, l in enumerate(c["lines"], 1):
         if not isinstance(l, dict) or "line_no" not in l or "procedure_code" not in l:
             return f"Line {i} needs 'line_no' and 'procedure_code'."
-        if not isinstance(l.get("modifiers", []), list):
-            return f"Line {i}: 'modifiers' must be a list."
+        if type(l["line_no"]) is not int or not isinstance(l["procedure_code"], str):
+            return f"Line {i}: 'line_no' must be a whole number and 'procedure_code' must be text."
+        for k in ("diagnosis_codes", "modifiers"):
+            if not _texts(l.get(k, [])):
+                return f"Line {i}: '{k}' must be a list of codes."
     return None
 
 
