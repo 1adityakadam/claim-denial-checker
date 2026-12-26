@@ -6,6 +6,7 @@ from datetime import datetime
 
 import streamlit as st
 
+import smooth_scroll
 import storage
 from agents import CLAIMS, RULES
 from pdf_reader import extract_claim, validate
@@ -703,3 +704,4 @@ nav = st.navigation(pages, position="hidden")
 keep_inputs()   # runs on every page, so the intake choices survive a page change
 top_nav(pages, nav)
 nav.run()
+smooth_scroll.enable()

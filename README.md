@@ -36,7 +36,7 @@ python claim_checker.py CLM-002 CLM-008
 streamlit run streamlit_dashboard.py
 ```
 
-Files: `agents.py` (agents), `claim_checker.py` (graph), `streamlit_dashboard.py` (UI), `sample_data/` (synthetic data).
+Files: `agents.py` (agents), `claim_checker.py` (graph), `streamlit_dashboard.py` (UI), `smooth_scroll.py` (scrolling), `sample_data/` (synthetic data).
 
 ## Deploy on Render
 

@@ -282,6 +282,7 @@ The text inside a PDF is treated as information only. The AI is told never to fo
 ```mermaid
 flowchart TD
     UI["streamlit_dashboard.py<br/>the web page"] --> PDF["pdf_reader.py<br/>PDF to claim"]
+    UI --> SS["smooth_scroll.py<br/>scrolling"]
     UI --> G["claim_checker.py<br/>the order of the steps"]
     UI --> ST["storage.py<br/>database"]
     G --> AG["agents.py<br/>the four workers"]
@@ -297,6 +298,7 @@ flowchart TD
 | `agents.py` | The four workers and the rule tests |
 | `pdf_reader.py` | Turns an uploaded PDF into a claim and checks it |
 | `llm.py` | The three kinds of call to Claude: short note, field extraction, scanned page reading |
+| `smooth_scroll.py` | Eases mouse wheel scrolling and in-page links. Trackpads, tables and the reduced motion setting are left alone |
 | `storage.py` | Saves to and reads from Supabase. Does nothing if not configured |
 | `sample_data/claims.json` | The nine sample claims |
 | `sample_data/rules.json` | The six coverage rules |
