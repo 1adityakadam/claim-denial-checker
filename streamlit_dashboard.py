@@ -93,9 +93,11 @@ CSS = """
 .phead .p {margin-top:6px; color:rgba(255,255,255,.9);}
 .anchor {display:block; position:relative; top:-16px;}
 /* three overlapping home cards */
-.home-cards {display:grid; grid-template-columns:1fr 1.7fr 1fr; gap:14px; align-items:center; margin-bottom:26px;}
+.home-cards {display:grid; grid-template-columns:1fr 1.7fr 1fr; gap:14px; align-items:stretch; margin-bottom:26px;}
 .glass {background:linear-gradient(180deg, rgba(255,255,255,.97), rgba(255,255,255,.82)); border:1px solid rgba(255,255,255,.9);
-  border-radius:22px; padding:18px; box-shadow:0 18px 50px rgba(48,42,170,.13); min-width:0; color:#14142b;}
+  border-radius:22px; padding:18px; box-shadow:0 18px 50px rgba(48,42,170,.13); min-width:0; color:#14142b;
+  display:flex; flex-direction:column;}
+.glass .minis, .glass .bars, .glass .chips {flex:1;}
 .glass .hd {display:flex; align-items:center; gap:10px; font-weight:600; margin-bottom:14px;}
 .glass .lab {font-size:.75rem; color:#6b7090;} .glass .big {font-size:2rem; font-weight:700; letter-spacing:-.02em; line-height:1.15;}
 .glass .big small {font-size:.72rem; font-weight:500; color:#8a8fb0; margin-left:5px; letter-spacing:0;}
@@ -106,12 +108,13 @@ CSS = """
 .mini b {display:block; font-size:1.35rem;} .mini span {font-size:.74rem; color:#6b7090; line-height:1.3; display:block;}
 .bars {display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px;}
 .bar {text-align:center; font-size:.8rem; color:#4a4e6d;}
-.bar .track {height:128px; display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:8px;}
+.bar .track {height:96px; display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:8px;}
 .bar .fill {border-radius:6px 6px 8px 8px; background:linear-gradient(180deg, rgba(232,234,252,.25), #e6e8fb);
   display:flex; align-items:flex-start; justify-content:center; padding-top:6px; font-weight:600; min-height:30px;}
 .bar.top .fill {background:linear-gradient(180deg, rgba(186,200,248,.25), #9fb4f3); color:#1f1b8f;}
-.chips {display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; background:#f6f6fb; border-radius:14px; padding:12px; justify-content:center;}
-.chips span {width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.74rem;
+.chips {display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; background:#f6f6fb; border-radius:14px; padding:12px; justify-content:center;
+  align-content:center;}
+.chips span {width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.7rem;
   font-weight:600; color:#2a25c9; background:linear-gradient(145deg,#fff,#dddcff); border:2px solid #fff; box-shadow:0 2px 6px rgba(48,42,170,.15);}
 /* intake switcher */
 [data-testid="stLayoutWrapper"]:has(> .st-key-modes) {align-self:center; width:auto;}
@@ -378,7 +381,7 @@ def home_cards():
     bars = ""
     for verdict, (label, _) in VERDICT.items():
         n = counts[verdict]
-        height = 30 + (round(98 * n / most) if most else 0)
+        height = 30 + (round(66 * n / most) if most else 0)
         bars += (f'<div class="bar{" top" if most and n == most else ""}"><div class="track">'
                  f'<div class="fill" style="height:{height}px">{n}</div></div>{label}</div>')
     chips = "".join(f"<span>{esc(cid.split('-')[-1])}</span>" for cid in CLAIMS)
